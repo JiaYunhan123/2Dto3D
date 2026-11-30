@@ -1,0 +1,20 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Local temp / pip work dirs
+.tmp/
+pip-*/
+
+# PDF extraction helper (not needed to run the game)
+tools/.pylibs/
+tools/pypdf.whl
+
+# Generated in-game screenshots (curated evidence is kept)
+assets/screenshots/shot_*.png
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,1432 @@
+
+===== PAGE 1 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  1 
+ 
+ 
+ 
+COMPUTER GRAPHICS PROGRAMMING  •  GEIAL31L-B2a 
+WORM’S GARDEN 
+ADVENTURE 3D 
+A guided 2D-to-3D conversion project in Python, NumPy, Pillow, and Pygame 
+ 
+PROJECT DESIGN 
+Part A: guided 3D conversion (70%). Part B: independent graphics extensions (30%). The project starts 
+from the supplied “Start2Dto3D.py” file; it does not require rebuilding the 2D game from scratch. 
+Instructor: Dr. Jawad Alshboul 
+Institute of Informatics – University of Miskolc 
+STUDENT HANDBOOK   
+Learning guide  |  Pygame workflow  |  3D mathematics  |  Sharp rendering  |  Testing and assessment 
+  
+
+===== PAGE 2 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  2 
+How to use this handbook 
+This handbook is a step-by-step construction guide. Your starting material is the supplied 2D file, “Start2Dto3D.py”. 
+Work through the 3D concepts, complete the short examples, and develop your own playable 3D version of the game. 
+All instructions and exercises can be completed without access to a finished 3D solution. This handbook includes 
+Pygame drawing and display workflows, rendering-quality experiments, and performance checkpoints. 
+READ THIS FIRST 
+A screen is always 2D. “3D graphics” means representing objects in 3D coordinates, transforming them into 
+a camera coordinate system, projecting them onto the screen, then deciding which surfaces and pixels are 
+visible. 
+ 
+What you are expected to learn 
+• Build 3D geometry from vertices and triangles, and reuse the source maze as world data. 
+• Use NumPy vectors and 4×4 matrices for position, rotation, scaling, and camera views. 
+• Implement orthographic and perspective projections in a small software renderer. 
+• Render solid 3D objects with correct visibility, basic lighting, and at least simple textures. 
+• Adapt movement, jumping, collisions, enemies, collectibles, and particles to a 3D world. 
+• Document graphics mathematics, debug the renderer, and develop two original extensions. 
+Guide map 
+Part Sections Purpose 
+Orientation 1–3 Understand the source game, the requirements, and the development plan. 
+Core graphics 4–10 Coordinate systems, geometry, transformations, camera, projection, visibility, shading, textures. 
+Playable conversion 11–14 Gameplay mapping, jumping, animation, particles, user interface, performance. 
+Project completion 15–18 Optional features, tests, submission, rubric, documentation. 
+Reference Appendices A–G Source mapping, equations, glossary, troubleshooting, first Pygame scene, maze integration, and high-resolution mini-lab. 
+ 
+Throughout the handbook, “required” means Part A; “extension” means Part B. We use a right-handed world-
+coordinate convention with X = east, Y = up, and Z = south throughout the mathematical examples. You may choose a 
+different convention if you use it consistently and document it. 
+1. Your starting point: the 2D game 
+Open the provided Start2Dto3D.py and run it without modification. You should recognize the complete 2D game: a 
+procedurally generated garden maze, a segmented green worm, animated birds, water hazards, red/gold apples, 
+sparks, fireworks, jumping, score/time display, and multiple levels. 
+Original setting Value / meaning 3D conversion note 
+COLS, ROWS 23 columns × 15 rows Start at 10 × 10 for renderer debugging; support full size later. 
+CELL 50 pixels Choose 1 world unit per cell; scale other lengths by 1/50. 
+WALL_THICKNESS 8 pixels 0.16 world units. 
+BALL_RADIUS 11 pixels 0.22 world units; simplified sphere/capsule collider. 
+BALL_SPEED 230 px/s 4.6 world units/s. 
+ENEMY_SPEED 75 px/s 1.5 world units/s, before per-enemy variation. 
+
+===== PAGE 3 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  3 
+Original setting Value / meaning 3D conversion note 
+WATER_HOLE_COUNT 9 Preserve hazards and their placement rules. 
+TOTAL_MEDALS 4 Despite the “medals” variable name, the game draws apples. 
+ 
+1.1 The current game logic already solves some difficult problems 
+• generate_maze() creates a connected maze using depth-first recursive backtracking and stores N/E/S/W wall flags for 
+every cell. 
+• get_wall_rectangles(), circle_hits_wall(), and move_player() enforce safe 2D movement along maze corridors. 
+• generate_water_holes(), generate_medals(), and generate_enemies() place hazards, apples, and birds. 
+• update_enemies() moves birds between connected maze cells; check_finish() advances only after all four apples are 
+collected. 
+• draw_maze(), draw_ball(), draw_enemies(), draw_medals(), draw_particles(), and draw_ui() create the 2D 
+presentation. 
+IMPORTANT SOURCE-CODE DISTINCTION 
+The original jump is a visual screen-space displacement and water collision is disabled during a jump. In the 
+new version, store real vertical height and use explicit height-aware collision rules. The original bird 
+collision does not check jumping height; your revised design must define its intended behavior. 
+ 
+1.2 Preserve vs. replace 
+Keep or adapt Replace or newly implement 
+Maze wall flags; neighbor connectivity; level generation 3D wall mesh generation and the renderer. 
+Game rules, scoring, apple count, timer Camera, perspective/orthographic projection, depth handling. 
+Bird cell-to-cell navigation 3D bird meshes and position/height-aware collisions. 
+Mouse, keyboard, game loop 3D movement mapping and camera-aware interaction. 
+Pygame text overlay Render game view first; draw overlay UI afterward. 
+ 
+2. Assignment rules and success criteria 
+Part A: guided conversion (70 points) 
+• Use Python, NumPy, Pillow, and Pygame. Implement 3D geometry and model/view/projection calculations in NumPy; 
+use Pillow for texture/image work; use Pygame for interactive input, timing, window management, projected drawing 
+or framebuffer display, and HUD rendering. 
+• Build at least ground, walls, worm, apples, bird enemies, water hazards, and start/finish markers in a coherent 3D 
+scene. 
+• Support a movable camera or switchable camera presets, and toggle between perspective and orthographic projection. 
+• Show correctly occluded solid geometry: triangles behind nearer triangles must not show through. 
+• Implement ambient + diffuse illumination and at least one Pillow-generated or Pillow-loaded texture. 
+• Retain procedural maze generation, movement, wall collision, jump, hazards, apples, scoring, timing, and level 
+completion. 
+• Include one 3D animation and one 3D particle effect. 
+• Include numerical tests, readable final screenshots, a resize/aspect-ratio test, a measured performance comparison, 
+and a technical explanation of your mathematics. 
+
+===== PAGE 4 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  4 
+Part B: independent extension (30 points) 
+Implement at least TWO new features beyond Part A. At least one feature must be a graphics/image-processing 
+feature (for example, fog, improved shadows, animated water, texture filtering, or procedural terrain). The second 
+may be graphical or gameplay-oriented. Demonstrate and explain both. 
+Boundaries 
+• Do not submit an unmodified 2D game drawn with fake perspective; meshes must have meaningful 3D coordinates. 
+• Do not use a game engine or a high-level 3D renderer for Part A. Helper libraries for file organization are fine; your 
+mathematics and raster/visibility steps must be visible in your code. 
+• Pygame is an essential course library. In the introductory stage, draw projected 3D polygons with 
+pygame.draw.polygon(); in the full renderer, use Pygame to present the NumPy color framebuffer and to draw UI and 
+debugging overlays. Do not delegate 3D transformations/projections to a hidden renderer. 
+• Low internal resolutions are acceptable for early wireframe/debug checkpoints. For the final demonstration, choose a 
+render resolution that is readable at the displayed window size and disclose measured performance; do not enlarge a 
+tiny 3D image without evaluating the visible pixelation. Higher resolution is not a substitute for correct geometry or 
+depth. 
+• Numba JIT compilation is an OPTIONAL CPU optimization; it is not a prerequisite for Part A. If you experiment with a 
+GPU renderer as an extension, retain a separately runnable Part A software-renderer version. 
+3. Development plan: 12 incremental milestones 
+Treat every milestone as a working build. Save it in version control or tag it. Do not add new effects until your current 
+renderer is correct. 
+Milestone Focus Evidence / pass condition 
+M1 Architecture and coordinates 2D maze data prints correct 3D cell centers. 
+M2 Vectors and matrices A rotated/transformed cube passes numerical tests. 
+M3 3D geometry A single cube and floor render as wireframes. 
+M4 Camera and projections Camera moves; P key changes projection. 
+M5 Solid surfaces and depth Behind surfaces never draw over nearer surfaces. 
+M6 Maze conversion A generated small 3D maze matches the original wall flags. 
+M7 Lighting and textures Normals shade surfaces; stone/grass textures appear. 
+M8 Worm movement and collision Worm moves in corridors, turns, and cannot cross walls. 
+M9 Jumping and hazards Vertical jump and water/bird collisions behave as specified. 
+M10 Birds, apples, level rules Collect four apples and advance to a fresh level. 
+M11 
+Particles, Pygame UI, 
+quality 
+3D effects, HUD, resizing, legible final frame, measured render 
+cost. 
+M12 Extensions and delivery Two features, quality comparison, tests, report, and demo. 
+ 
+SUGGESTED PACING 
+This should be delivered as the final lab submission on GitHub. Students with more time can add 
+sophisticated texture or lighting extensions; students still learning the renderer should keep meshes low-
+polygon. 
+ 
+
+===== PAGE 5 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  5 
+4. Design the coordinate system and project structure 
+4.1 Separate the world from the drawing 
+The 2D game currently uses many global variables and screen coordinates. In 3D, a game object should have a world-
+space position that does not depend on which camera is selected. Then the renderer projects it onto the Pygame 
+window. 
+CODE EXAMPLE  ·  Convert one maze cell to world space 
+# World coordinates: X = east, Y = up, Z = south. 
+# Cell (col, row) is not a screen pixel position. 
+import numpy as np 
+ 
+def cell_center_3d(col, row, height=0.0): 
+    return np.array([col + 0.5, height, row + 0.5], 
+                    dtype=float) 
+ 
+print(cell_center_3d(2, 1))  # [2.5, 0.0, 1.5] 
+ 
+Use one world unit per maze cell. Because CELL = 50 in the original game, divide old pixel-based lengths and 
+velocities by 50. For example, radius 11 pixels becomes 0.22 world units and movement speed 230 pixels/s becomes 
+4.6 world units/s. 
+ℓworld = ℓpixels 50 ,  𝑣world = 𝑣pixels 50  
+4.2 Recommended file layout 
+CODE EXAMPLE  ·  One possible modular arrangement 
+worm_garden_3d/ 
+    main.py           # Pygame loop, input, frame timing 
+    game.py           # levels, apples, birds, scoring, rules 
+    maze.py           # original maze generation and neighbors 
+    geometry.py       # cubes, meshes, wall construction 
+    transforms.py     # 4x4 matrices and utility vectors 
+    camera.py         # camera basis and projections 
+    renderer.py       # triangles, visibility, shading, texture 
+    physics.py        # movement, jump, collision checks 
+    assets.py         # Pillow textures and materials 
+    tests/            # small numerical and gameplay checks 
+    README.md 
+ 
+You can use classes or dictionaries, but keep clear data boundaries. A “Mesh” can hold vertex positions and triangle 
+indices. A “GameObject” can hold its mesh, transformation, and material. A “Camera” holds the eye, target, projection 
+type, and field of view. 
+4.3 Beware of two different Ys 
+In the original 2D game, increasing the second coordinate moves down the screen. In the new world, Y means vertical 
+height. Original maze row values become world Z, not world Y. The screen still uses a downward-positive vertical 
+pixel coordinate after projection. 
+4.4 Translate an original pixel position into the world 
+The original player position is in absolute screen pixels, including ORIGIN_X = 40 and ORIGIN_Y = 95. Do not simply 
+place its old pixel numbers into the new X/Z axes. First subtract the old maze origin, then divide by CELL = 50. At the 
+start, START_CELL is (0, 7), so START_POSITION is (65, 470) pixels. This maps to world (0.5, Y, 7.5). 
+𝐩world = [
+(𝑥old − 40)/50
+ℎ
+(𝑦old − 95)/50
+] 
+CODE EXAMPLE  ·  Converting the actual source starting position 
+
+===== PAGE 6 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  6 
+# Convert an existing 2D screen position into a world position: 
+ORIGIN_X, ORIGIN_Y, CELL = 40, 95, 50 
+ 
+def old_screen_to_world(pos2d, height=0.22): 
+    old_x, old_y = pos2d 
+    return np.array([(old_x - ORIGIN_X) / CELL, 
+                     height, 
+                     (old_y - ORIGIN_Y) / CELL], dtype=float) 
+ 
+print(old_screen_to_world((65, 470)))  # [0.5, 0.22, 7.5] 
+ 
+4.5 Prepare the Python environment 
+CODE EXAMPLE  ·  Installation and source-preservation step 
+# In a terminal (outside Python): 
+python -m pip install numpy pillow pygame 
+ 
+# In a new project directory, keep a copy of the original 
+# 2D program so you can compare behavior at each milestone. 
+ 
+Run each example using the same Python environment. If a NumPy or Pygame import fails, first check which Python 
+interpreter you are using; do not debug the graphics mathematics until the environment runs a simple Pygame 
+window. 
+5. Essential 3D mathematics with NumPy 
+5.1 Vectors and distances 
+CODE EXAMPLE  ·  Subtracting and normalizing a 3D vector 
+import numpy as np 
+ 
+a = np.array([1.0, 0.0, 2.0]) 
+b = np.array([4.0, 0.0, 6.0]) 
+direction = b - a                # [3, 0, 4] 
+distance = np.linalg.norm(direction)  # 5.0 
+unit_direction = direction / distance # [0.6, 0, 0.8] 
+ 
+The dot product measures alignment between vectors. The cross product produces a perpendicular vector, so it is 
+useful for surface normals and camera basis vectors. Here a and b are three-dimensional vectors. 
+𝐚 ⋅ 𝐛 = 𝑎𝑥𝑏𝑥 + 𝑎𝑦𝑏𝑦 + 𝑎𝑧𝑏𝑧, ∥ 𝐚 ∥= √𝑎𝑥2 + 𝑎𝑦2 + 𝑎𝑧2 
+5.2 Homogeneous coordinates and 4×4 matrices 
+Use homogeneous coordinates: a position has a fourth component w = 1, and a direction has w = 0. With column 
+vectors, matrix multiplication is applied from right to left: scale, then rotate, then translate. 
+𝐩̃ = (𝑥, 𝑦, 𝑧, 1)𝖳, 
+𝐝̃ = (𝑑𝑥, 𝑑𝑦, 𝑑𝑧, 0) 𝖳 , 
+𝐩̃world = 𝐓𝐑𝐒𝐩̃local 
+CODE EXAMPLE  ·  Rotate 90° about world Y, then translate 
+
+===== PAGE 7 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  7 
+import numpy as np 
+ 
+def translation(tx, ty, tz): 
+    M = np.eye(4) 
+    M[:3, 3] = [tx, ty, tz] 
+    return M 
+ 
+def rotation_y(angle_rad): 
+    c, s = np.cos(angle_rad), np.sin(angle_rad) 
+    return np.array([[ c, 0, s, 0], 
+                     [ 0, 1, 0, 0], 
+                     [-s, 0, c, 0], 
+                     [ 0, 0, 0, 1]], dtype=float) 
+ 
+def scale(sx, sy, sz): 
+    return np.diag([sx, sy, sz, 1.0]) 
+ 
+point = np.array([1.0, 0.0, 0.0, 1.0]) 
+M = translation(2, 0, 3) @ rotation_y(np.pi/2) 
+print(np.round((M @ point)[:3], 4))  # [2., 0., 2.] 
+ 
+CHECK YOUR UNDERSTANDING 
+The point (1,0,0) becomes (0,0,-1) after a +90° Y rotation; adding (2,0,3) gives (2,0,2). If your result differs, 
+check whether you use column vectors and radians. 
+ 
+5.3 A direction is not a position 
+Translation must not affect direction vectors. For non-uniform object scaling, transform surface normals using the 
+inverse transpose of the model matrix’s upper-left 3 × 3 part, then normalize. The ordinary position transform is not 
+generally correct for normals. 
+𝐧world = normalize((𝐌3×3 −1 )𝖳𝐧local) 
+CODE EXAMPLE  ·  Utilities to avoid accidental translation of directions 
+def transform_point(M, xyz): 
+    v = np.append(np.asarray(xyz, dtype=float), 1.0) 
+    return (M @ v)[:3] 
+ 
+def transform_direction(M, xyz): 
+    v = np.append(np.asarray(xyz, dtype=float), 0.0) 
+    return (M @ v)[:3] 
+ 
+Milestone check: M1/M2 
+☐  I can explain why the maze uses X/Z for its ground plane. 
+☐  My transformed point matches the numerical example. 
+☐  I can show a difference between scaling then translating and translating then scaling. 
+☐  My game data contains world positions independent of screen pixels. 
+6. Model cubes, walls, ground, and simple characters 
+6.1 What is a mesh? 
+A mesh is a set of vertex coordinates plus faces that connect them. A triangle is the simplest surface for a rasterizer. A 
+rectangular prism contains 8 corner vertices and 12 triangles (2 per face). Use a single cube mesh and apply different 
+scaling and translation matrices to build the maze walls. 
+CODE EXAMPLE  ·  Cube vertex and triangle data 
+
+===== PAGE 8 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  8 
+import numpy as np 
+ 
+# Coordinates of a cube centered at the origin, side length 1. 
+CUBE_VERTICES = np.array([ 
+    [-.5,-.5,-.5], [.5,-.5,-.5], [.5,.5,-.5], [-.5,.5,-.5], 
+    [-.5,-.5,.5],  [.5,-.5,.5],  [.5,.5,.5],  [-.5,.5,.5] 
+], dtype=float) 
+ 
+# Pair of triangles on each of the six faces. 
+CUBE_TRIANGLES = [ 
+    (0,2,1),(0,3,2), (4,5,6),(4,6,7), 
+    (0,1,5),(0,5,4), (3,6,2),(3,7,6), 
+    (1,2,6),(1,6,5), (0,4,7),(0,7,3) 
+] 
+ 
+The vertex winding order determines which way a triangle faces. Compute the cross product of two edges, then 
+normalize it to obtain a unit face normal. On the example cube, all triangle normals should point outward. 
+𝐧 =
+(𝐁 − 𝐀) × (𝐂 − 𝐀)
+∥(𝐁 − 𝐀) × (𝐂 − 𝐀)∥ 
+6.2 Convert a maze wall into a box 
+A north or south wall runs in the X direction. An east or west wall runs in the Z direction. Suppose one cell is 1 unit 
+wide, wall thickness t = 0.16 and wall height h = 0.75. A north wall of cell (2,1) has center (2.5, 0.375, 1.0) and size 
+(1.0, 0.75, 0.16). 
+CODE EXAMPLE  ·  A world-space position and size for each wall 
+WALL_H = 0.75 
+WALL_T = 8 / 50   # 0.16 world units 
+ 
+def wall_box(col, row, direction): 
+    if direction == 'N': 
+        return ((col + .5, WALL_H/2, row), 
+                (1.0, WALL_H, WALL_T)) 
+    if direction == 'W': 
+        return ((col, WALL_H/2, row + .5), 
+                (WALL_T, WALL_H, 1.0)) 
+    if direction == 'E': 
+        return ((col + 1, WALL_H/2, row + .5), 
+                (WALL_T, WALL_H, 1.0)) 
+    if direction == 'S': 
+        return ((col + .5, WALL_H/2, row + 1), 
+                (1.0, WALL_H, WALL_T)) 
+    raise ValueError('Unknown direction') 
+ 
+Use the original draw_maze() strategy to avoid duplicates: generate north and west walls for all cells; add east 
+boundaries only in the last column and south boundaries only in the last row. The original entrance and exit openings 
+are already represented by cleared wall flags. 
+6.3 Build objects progressively 
+1. Draw one wireframe cube at the origin. Confirm all 12 edges appear in the correct places. 
+2. Make it a solid prism with two visible faces shaded differently. 
+3. Build a 3D floor, then just one wall, then a 3×3 maze, then a randomly generated 10×10 maze. 
+4. Use low-polygon spheres or subdivided cubes to represent the worm’s segments and collectible apples. 
+5. Keep the bird model simple at first: a dark ellipsoid/cube body, small head, and two animated flat wings. 
+IMPLEMENTATION CHOICE 
+For your first build, a green sphere for the worm and colored spheres for apples are acceptable 
+placeholders. The required gameplay and correct 3D pipeline matter more than realistic models. Replace 
+placeholders during milestone M10/M11. 
+ 
+
+===== PAGE 9 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  9 
+7. Build a camera and understand projection 
+7.1 Model → world → camera → screen 
+A vertex starts in local object coordinates. A model matrix M moves it into the world. A camera transforms it into 
+camera-relative coordinates. A projection converts camera coordinates into screen coordinates. These operations 
+must be separate so the same maze can be viewed from different directions. 
+7.2 Construct a camera basis 
+Define the camera by its eye position e, target t, and a world-up vector u₀ = (0, 1, 0). Build three orthogonal camera 
+directions. The convention used here assigns positive camera-space Z to points in front of the camera. 
+𝐟 = normalize(𝐭 − 𝐞), 
+𝐫 = normalize(𝐮0 × 𝐟) 
+𝐮 = 𝐟 × 𝐫 
+CODE EXAMPLE  ·  Convert a world point into camera coordinates 
+import numpy as np 
+ 
+def normalized(v): 
+    v = np.asarray(v, dtype=float) 
+    n = np.linalg.norm(v) 
+    if n < 1e-8: 
+        raise ValueError('Zero-length vector') 
+    return v/n 
+ 
+def camera_space(point, eye, target): 
+    point = np.asarray(point, dtype=float) 
+    eye = np.asarray(eye, dtype=float) 
+    target = np.asarray(target, dtype=float) 
+    forward = normalized(target - eye) 
+    right = normalized(np.cross([0.,1.,0.], forward)) 
+    up = np.cross(forward, right) 
+    d = point - eye 
+    return np.array([np.dot(d,right), 
+                     np.dot(d,up), 
+                     np.dot(d,forward)]) 
+Sanity check: with eye = (0, 0, 0) and target = (0, 0, 1), camera-right should be +X, camera-up should be +Y, and 
+positive camera depth should point along +Z. A reversed cross product mirrors the scene. 
+ 
+Avoid looking exactly straight up or down with a fixed world_up vector: forward and up become parallel and the 
+cross product is zero. For a top-down camera, supply an alternative up vector or use a stored camera orientation. 
+7.3 Perspective projection 
+Perspective projection makes distant objects appear smaller. For camera-space coordinates (xᶜ, yᶜ, zᶜ), first compute 
+the focal length in pixels using viewport height H and the vertical field-of-view angle θ. Then divide xᶜ and yᶜ by 
+positive depth zᶜ. 
+𝑓 = 𝐻 2tan(𝜃𝑦/2), 
+𝑠𝑥 = 𝑊 2 + 𝑓 𝑥𝑐 𝑧𝑐 , 
+𝑠𝑦 = 𝐻 2 − 𝑓 𝑦𝑐 𝑧𝑐 ,  𝑧𝑐 > 𝑧near 
+CODE EXAMPLE  ·  Project a camera-space point 
+
+===== PAGE 10 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  10 
+import math 
+ 
+def perspective_project(c, width=640, height=480, 
+                        fov_y_deg=70, near=0.1): 
+    x, y, depth = c 
+    if depth <= near: 
+        return None  # clip, do not divide by zero 
+    focal = (height/2) / math.tan(math.radians(fov_y_deg)/2) 
+    return (width/2 + focal*x/depth, 
+            height/2 - focal*y/depth, depth) 
+ 
+Numerical example: take f = 500 pixels, screen center (320, 240), and camera-space point (1, 2, 5). The projected 
+pixel is (420, 40). These are illustrative numbers; f = 500 was chosen independently of the 70° FOV setting in the code 
+example. 
+𝑠𝑥 = 320 + 500 ⋅ 1 5 = 420, 
+𝑠𝑦 = 240 − 500 ⋅ 2 5 = 40 
+7.4 Orthographic projection 
+Orthographic projection preserves the apparent size of objects regardless of their depth. It uses a fixed scale s in 
+pixels per world unit. Depth is still used for clipping and visibility. 
+𝑠𝑥 = 𝑊 2 + 𝑠 𝑥𝑐, 
+𝑠𝑦 = 𝐻 2 − 𝑠 𝑦𝑐 
+CODE EXAMPLE  ·  A second projection to compare with perspective 
+def orthographic_project(c, width=640, height=480, 
+                         pixels_per_unit=45, near=0.1): 
+    x, y, depth = c 
+    if depth <= near: 
+        return None 
+    return (width/2 + pixels_per_unit*x, 
+            height/2 - pixels_per_unit*y, depth) 
+ 
+7.5 Student interaction requirements 
+• Press P to toggle perspective/orthographic; keep approximately the same camera aim. 
+• Press 1/2/3 to choose elevated, side, and follow-camera presets. 
+• Provide keys to orbit and zoom the camera; clamp zoom and elevation to useful values. 
+• Show the projection name and camera coordinates in a small debug overlay. 
+CLIPPING IS MANDATORY 
+A point behind the camera is not simply “invisible.” A triangle crossing the near plane must be clipped, or 
+the renderer may create enormous inverted shapes. At the wireframe stage, clip or reject unsafe edges; for 
+solid triangles, clip intersections with the near plane before rasterizing. Do not discard all geometry 
+whenever a triangle crosses the near plane. 
+7.6 Mini-example: clip a triangle before projecting 
+A triangle with one vertex behind the near plane must be cut at z = near in camera space. This example uses 
+Sutherland–Hodgman polygon clipping. The resulting polygon contains three or four vertices, which can be 
+triangulated as a fan. Test with vertices on both sides of the near plane. 
+CODE EXAMPLE  ·  Near-plane triangle clipping (camera coordinates) 
+import numpy as np 
+ 
+def clip_triangle_near(triangle, near=0.1): 
+    pts = [np.asarray(v, dtype=float) for v in triangle] 
+
+===== PAGE 11 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  11 
+    visible = [] 
+    for start, end in zip(pts, pts[1:] + pts[:1]): 
+        a, b = start[2] >= near, end[2] >= near 
+        if a != b: 
+            t = (near - start[2]) / (end[2] - start[2]) 
+            intersection = start + t * (end - start) 
+            visible.append(intersection) 
+        if b: 
+            visible.append(end) 
+    return [(visible[0], visible[i], visible[i+1]) 
+            for i in range(1, len(visible)-1)] if visible else [] 
+ 
+# One point behind; clipping should yield TWO triangles. 
+tri = [[-0.4, 0.0, 0.05], [0.4, 0.0, 0.5], [0, 0.6, 0.5]] 
+assert len(clip_triangle_near(tri, near=0.1)) == 2 
+If a vertex lies exactly on the near plane, it remains visible. For the textured renderer, intersect UVs and other vertex 
+attributes using the same interpolation parameter t; otherwise texture seams appear at clipped edges. Reject 
+triangles completely behind the plane. 
+ 
+Milestone check: M3/M4 
+☐  I see a wireframe cube at two different camera positions. 
+☐  The perspective view shrinks distant objects, while orthographic does not. 
+☐  A wall behind the camera does not appear unexpectedly. 
+☐  Changing the camera never changes the maze data or collision positions. 
+8. Make the 3D world solid: triangles and depth 
+8.1 Why drawing order is not enough 
+Pygame draws a new shape over the previous shape. In a 3D scene, surfaces can overlap and intersect. Drawing all 
+objects from far to near (the painter’s algorithm) helps in simple opaque scenes but fails for intersecting faces. A 
+depth buffer is the recommended final solution. 
+8.2 From a mesh to triangles 
+6. Transform each model-space vertex into world space with the object’s model matrix. 
+7. Transform each world-space vertex into camera space using the camera axes. 
+8. Clip triangles against the near plane, and optionally against viewport boundaries. 
+9. Project each triangle’s vertices to 2D. 
+10. Rasterize covered pixels, test depth, shade, and write the visible color. 
+8.3 Understanding barycentric coordinates 
+A projected triangle can be described using barycentric weights α, β, and γ. For a point inside or on the triangle, the 
+weights sum to one and each is nonnegative. Use these weights to interpolate attributes at each covered pixel. 
+𝐏 = 𝛼𝐀 + 𝛽𝐁 + 𝛾𝐂,   𝛼 + 𝛽 + 𝛾 = 1 
+CODE EXAMPLE  ·  Test whether a pixel is inside a triangle 
+
+===== PAGE 12 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  12 
+def edge(a, b, p): 
+    return ((p[0]-a[0])*(b[1]-a[1]) - 
+            (p[1]-a[1])*(b[0]-a[0])) 
+ 
+def barycentric(p, a, b, c): 
+    area = edge(a, b, c) 
+    if abs(area) < 1e-9: 
+        return None 
+    wa = edge(b, c, p)/area 
+    wb = edge(c, a, p)/area 
+    wc = edge(a, b, p)/area 
+    if min(wa, wb, wc) < -1e-8: 
+        return None 
+    return wa, wb, wc 
+ 
+Rasterize pixels only within the triangle’s screen-space bounding rectangle. Under perspective projection, compute 
+reciprocal camera depth using barycentric weights, then invert it. The depth buffer keeps the closest visible surface at 
+each pixel. 
+1
+𝑧 = 𝛼 𝑧𝐴 + 𝛽 𝑧𝐵 + 𝛾 𝑧𝐶 ,   𝑧 = (1 𝑧) −1  
+CODE EXAMPLE  ·  Depth-buffer logic (inside your rasterizer) 
+import numpy as np 
+ 
+WIDTH, HEIGHT = 640, 480 
+zbuffer = np.full((HEIGHT, WIDTH), np.inf) 
+ 
+# For pixel (px,py), after barycentric() returns (a,b,c): 
+# inv_z = a/za + b/zb + c/zc 
+# depth = 1.0 / inv_z 
+# if depth < zbuffer[py, px]: 
+#     zbuffer[py, px] = depth 
+#     # write the pixel's shaded RGB color 
+ 
+Initialize the depth buffer to infinity at the start of every frame. If your pixel array uses shape (height,width,3), index 
+[py,px]. Pygame’s surfarray may use an (width,height,3) layout, so check the array convention explicitly instead of 
+swapping axes accidentally. 
+8.4 Optional improvement: culling and clipping 
+Back-face culling avoids drawing triangles facing away from the camera. Compute a face normal, then compare its 
+direction with the vector toward the camera. This works only when triangle winding is consistent. Near-plane 
+clipping must create new vertices where an edge crosses the plane; it may convert one original triangle into one or 
+two visible triangles. 
+Milestone check: M5/M6 
+☐  Opaque cube faces hide the faces behind them. 
+☐  Rotating the camera never exposes a far wall through a near wall. 
+☐  No huge triangles appear when the camera moves near geometry. 
+☐  The maze matches original north/west/east/south openings. 
+9. Add lighting and surface normals 
+9.1 A simple model: ambient + diffuse 
+Start with flat shading (one color per triangle). Ambient light gives every surface a minimum brightness. Diffuse light 
+depends on the angle between the surface normal n and the direction L toward a light source. 
+
+===== PAGE 13 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  13 
+Lambertian diffuse lighting depends on the angle between a unit surface normal n and a unit vector L directed 
+toward the light. With ambient coefficient 0.25, diffuse coefficient 0.75, and n · L = 0.60, the resulting intensity is 0.70. 
+Apply this factor to each RGB channel. 
+𝐼 = 𝑘𝑎 + 𝑘𝑑max(0, 𝐧 ⋅ 𝐋),   𝐼 = 0.25 + 0.75(0.60) = 0.70 
+CODE EXAMPLE  ·  Flat-shaded triangle (world-space vertices) 
+import numpy as np 
+ 
+def face_color(a, b, c, base_rgb, light_dir): 
+    n = np.cross(b-a, c-a) 
+    length = np.linalg.norm(n) 
+    if length < 1e-10: 
+        return (0, 0, 0) 
+    n /= length 
+    L = light_dir / np.linalg.norm(light_dir) 
+    intensity = 0.25 + 0.75 * max(0.0, np.dot(n, L)) 
+    return tuple(np.clip(np.asarray(base_rgb)*intensity, 
+                         0, 255).astype(int)) 
+ 
+Be consistent: in this code light_dir points FROM the surface TOWARD the light. If you instead store the direction that 
+light rays travel, negate it before taking the dot product. 
+9.2 Extend lighting gradually 
+• Required: ambient + diffuse lighting on the ground and walls. 
+• Helpful: a different material color for stone, grass, water, worm, and apples. 
+• Extension: point-light attenuation, colored lights, specular reflection, smooth vertex normals, or cast shadows. 
+10. Use Pillow for real textures 
+A texture is an image sampled at a location on a 3D surface. Unlike simply choosing a polygon color, texture mapping 
+requires you to attach (u,v) coordinates to triangle vertices and compute which texture pixel corresponds to each 
+visible screen pixel. 
+10.1 Generate a simple grass texture 
+CODE EXAMPLE  ·  Procedural grass image with Pillow 
+from PIL import Image, ImageDraw 
+import random 
+ 
+rng = random.Random(12) 
+img = Image.new('RGB', (128, 128), (38, 115, 52)) 
+draw = ImageDraw.Draw(img) 
+for _ in range(900): 
+    x, y = rng.randrange(128), rng.randrange(128) 
+    tone = rng.choice([(30,90,42), (54,130,63), (72,148,78)]) 
+    draw.line((x, y, x+1, y-3), fill=tone) 
+img.save('grass.png') 
+ 
+10.2 Attach texture coordinates 
+UV coordinates are normalized coordinates on an image: u ranges from left (0) to right (1), and v ranges from top (0) 
+to bottom (1). Two triangles forming a rectangular ground tile may use UV corners (0,0), (1,0), (1,1), (0,1). You may 
+tile grass several times across the floor by repeating UVs. 
+CODE EXAMPLE  ·  Nearest-neighbor texture lookup 
+
+===== PAGE 14 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  14 
+import numpy as np 
+from PIL import Image 
+ 
+tex = np.asarray(Image.open('grass.png').convert('RGB')) 
+tex_h, tex_w, _ = tex.shape 
+ 
+def nearest_sample(u, v): 
+    u = u % 1.0   # repeat texture horizontally 
+    v = v % 1.0   # repeat texture vertically 
+    tx = min(int(u * tex_w), tex_w - 1) 
+    ty = min(int(v * tex_h), tex_h - 1) 
+    return tex[ty, tx] 
+ 
+Direct interpolation of texture coordinates in screen space creates distortion under perspective. Instead interpolate 
+u/z, v/z, and 1/z using the barycentric weights, then divide. For orthographic projection, ordinary interpolation of u 
+and v is sufficient. 
+𝑢 = 𝛼𝑢𝐴/𝑧𝐴 + 𝛽𝑢𝐵/𝑧𝐵 + 𝛾𝑢𝐶/𝑧𝐶
+𝛼/𝑧𝐴 + 𝛽/𝑧𝐵 + 𝛾/𝑧𝐶
+, 
+𝑣 = 𝛼𝑣𝐴/𝑧𝐴 + 𝛽𝑣𝐵/𝑧𝐵 + 𝛾𝑣𝐶/𝑧𝐶
+𝛼/𝑧𝐴 + 𝛽/𝑧𝐵 + 𝛾/𝑧𝐶
+ 
+CODE EXAMPLE  ·  Use the same barycentric weights as your depth buffer 
+# Perspective-correct interpolation of UV in a rasterized triangle: 
+invz = wa/za + wb/zb + wc/zc 
+u = (wa*ua/za + wb*ub/zb + wc*uc/zc) / invz 
+v = (wa*va/za + wb*vb/zb + wc*vc/zc) / invz 
+pixel_rgb = nearest_sample(u, v) 
+ 
+LINK TO IMAGE PROCESSING 
+To compare filtering methods, generate a checkerboard texture and observe aliasing. Add a second sampler 
+that blends four neighboring texels (bilinear filtering). Pillow can also resize, blur, brighten, or generate a 
+texture image before it is mapped onto the 3D geometry. 
+ 
+Milestone check: M7 
+☐  Stone and grass have visibly different materials. 
+☐  Rotating the camera changes visible surfaces, not the underlying texture image. 
+☐  Changing the light direction visibly changes wall brightness. 
+☐  A perspective-textured floor does not show obvious linear interpolation distortion. 
+11. Convert worm movement and collisions 
+11.1 Keep navigation on the X/Z ground plane 
+The worm still travels through corridors in the maze. Its horizontal navigation uses X and Z; Y represents height 
+above the ground. For WASD, choose whether W means north (−Z) and S means south (+Z), or relative to the camera. 
+Start with world-aligned controls so existing movement logic is easy to reuse. 
+CODE EXAMPLE  ·  WASD in the chosen world coordinate system 
+
+===== PAGE 15 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  15 
+import numpy as np 
+ 
+def movement_direction(keys, pygame): 
+    dx = float(keys[pygame.K_d]) - float(keys[pygame.K_a]) 
+    dz = float(keys[pygame.K_s]) - float(keys[pygame.K_w]) 
+    d = np.array([dx, 0.0, dz]) 
+    n = np.linalg.norm(d) 
+    return d / n if n else d 
+ 
+# Each frame: world_pos += direction * 4.6 * dt 
+# Resolve X and Z separately to slide along a wall. 
+ 
+11.2 Reuse the horizontal collision math 
+The source uses a circle against wall rectangles, moved in small steps to avoid tunneling. This can be reused in the 
+maze plane by mapping new (world X, world Z) back into old maze-relative pixel coordinates if desired, or rewritten 
+as circle-vs-AABB in world units. Keep the player’s vertical Y out of this horizontal test until height matters. 
+CODE EXAMPLE  ·  Circle against a rectangular footprint 
+def circle_hits_xz(px, pz, radius, box): 
+    # box = (min_x, max_x, min_z, max_z) 
+    x0, x1, z0, z1 = box 
+    nearest_x = max(x0, min(px, x1)) 
+    nearest_z = max(z0, min(pz, z1)) 
+    dx, dz = px-nearest_x, pz-nearest_z 
+    return dx*dx + dz*dz < radius*radius 
+ 
+Make the collision footprint agree with the 3D wall mesh. If the wall is 0.16 units thick, the AABB should also be 0.16 
+units thick. A mismatch causes the player to hit invisible walls or pass through visible walls. 
+11.3 Implement a genuine jump 
+Replace the 2D screen offset used by draw_ball(). In a physics-based jump, vertical speed changes under gravity. 
+When the worm lands, clamp Y to ground height and set vertical speed to zero. Preserve jump cooldown if desired. 
+CODE EXAMPLE  ·  Euler integration of vertical motion 
+ground_y = 0.22       # sphere center above floor 
+player_y = ground_y 
+vertical_speed = 0.0 
+gravity = 10.0        # world units / second^2 
+jump_speed = 3.2     # world units / second 
+ 
+# On SPACE, only if grounded and cooldown complete: 
+vertical_speed = jump_speed 
+ 
+# In update(dt): 
+vertical_speed -= gravity * dt 
+player_y += vertical_speed * dt 
+if player_y < ground_y: 
+    player_y = ground_y 
+    vertical_speed = 0.0 
+ 
+With launch speed v₀ = 3.2 world units/s and downward gravitational acceleration g = 10 world units/s², the ideal 
+flight time back to launch height is about 0.64 s and the maximum rise is 0.512 world units. The discrete Euler 
+implementation is approximate. 
+𝑦(𝑡) = 𝑦0 + 𝑣0𝑡 − 1 2⁄ 𝑔𝑡2, 
+𝑡flight = 2𝑣0 𝑔 = 0.64 s, 
+ℎmax = 𝑣0 2 2𝑔 = 0.512 units 
+
+===== PAGE 16 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  16 
+11.4 Make collision decisions in 3D 
+• Walls: test the horizontal X/Z footprint and optionally the vertical overlap with wall height; jumping must not pass 
+through a wall unless the worm genuinely clears its top. 
+• Water: detect X/Z overlap only if the worm’s feet are below a chosen safe clearance (or if grounded). Explain your rule. 
+• Birds: use a 3D sphere distance or a two-stage X/Z + height-overlap test. State whether flying over/under a bird is 
+possible. 
+• Apples: collect if 3D distance to the apple center is smaller than the combined collection radii; make bobbing motion 
+visually and logically consistent. 
+Milestone check: M8/M9 
+☐  Movement speed is independent of frame rate and diagonal input is normalized. 
+☐  The worm slides along walls without penetrating geometry. 
+☐  Jump height changes world Y, not just a screen Y offset. 
+☐  Water and bird collisions follow explicit height-aware rules. 
+12. Convert the birds, apples, and level system 
+12.1 Reuse the procedural placement logic 
+The original game selects apple cells that do not contain water hazards, excludes start and finish, and gives the player 
+four apples to collect. The birds navigate using get_available_neighbors(). None of these rules requires a new maze-
+generation algorithm; convert cell centers into world coordinates when building the 3D objects. 
+CODE EXAMPLE  ·  Reusing old level logic in new world coordinates 
+# Example: convert a source-style cell to a 3D apple center. 
+cell = (4, 6) 
+apple_pos = cell_center_3d(*cell, height=0.28) 
+ 
+# Bird moves from one 3D cell center toward another. 
+start = cell_center_3d(4, 6, height=0.55) 
+target = cell_center_3d(5, 6, height=0.55) 
+heading = target - start 
+heading /= np.linalg.norm(heading) 
+ 
+12.2 Character orientation and animation 
+A worm made from spheres should not always face screen-right. Set its world orientation from the movement 
+direction. For a direction (dx,0,dz), yaw can be computed with atan2(dx,dz), depending on the direction the model 
+calls forward. Draw body segments behind the head or keep a short history of head positions and let each segment 
+follow an earlier point. 
+Bird wings may rotate using a sine wave. Apples can bob smoothly by adding a small time-dependent vertical offset. 
+Keep the rendering position and collection collider consistent so players do not collect apparently distant apples. 
+𝑦(𝑡) = 𝑦base + 0.05sin(2𝜋 ⋅ 1.5 𝑡) 
+12.3 Finish and level transitions 
+Keep the rule from check_finish(): the exit opens only when all four apples have been collected. Then increment level 
+and regenerate the maze, apples, water, and enemies. The score should persist across completed levels unless you 
+intentionally redesign scoring; pressing R should reset score and level as in the original. 
+A SMALL GAMEPLAY REFINEMENT 
+The current code sends the player back to the start if they reach the finish too early. You may preserve this 
+behavior for equivalence, but an on-screen “Collect the remaining apples” notice is friendlier. Document 
+whichever behavior you choose. 
+ 
+
+===== PAGE 17 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  17 
+Milestone check: M10 
+☐  All four apples are collectable and contribute the source values (three at 50 and one at 100). 
+☐  Birds follow open corridors rather than moving through closed walls. 
+☐  The level increments only after the apple condition is satisfied. 
+☐  The score and timer update correctly after restarting or changing levels. 
+13. Particles, fireworks, and mouse interaction 
+13.1 Convert a 2D particle into a 3D particle 
+Your original create_spark() and create_firework() each store pos, vel, life, max_life, size, and color. Keep the same 
+structure but make pos and vel 3-component arrays. Gravity and damping are optional, but every visible particle 
+must be projected using the 3D camera. 
+CODE EXAMPLE  ·  Basic 3D spark motion 
+import numpy as np 
+ 
+def update_particle3d(p, dt): 
+    p['vel'] += np.array([0.0, -4.0, 0.0]) * dt 
+    p['pos'] += p['vel'] * dt 
+    p['life'] -= dt 
+ 
+# Example particle dictionary: 
+p = {'pos': np.array([2.0, 0.6, 3.0]), 
+     'vel': np.array([0.5, 2.0, -0.2]), 
+     'life': 1.0, 'max_life': 1.0, 
+     'size': 3, 'color': (255,180,30)} 
+ 
+To draw a simple particle, project its position and draw a small circle on the Pygame surface; optionally scale its 
+apparent size by 1/depth. If you render particles after opaque geometry, compare their depth with the z-buffer so 
+particles behind walls do not shine through. Alpha blending is an extension. 
+13.2 What does a mouse click mean in 3D? 
+The original game creates fireworks directly at a 2D mouse position. In 3D, a click defines a ray from the camera into 
+the world. For an elevated camera, you can intersect that ray with the ground plane Y = 0 to choose the firework’s 
+world position. For the required version, a simpler alternative is to launch fireworks from the worm’s 3D position 
+when F is pressed; mouse-to-world ray casting can be an extension. 
+Milestone check: M11 
+☐  Spark motion is visibly three-dimensional when the camera moves. 
+☐  Particle lifetimes and maximum particle count are bounded. 
+☐  At least one particle effect is correctly hidden by walls. 
+☐  Fireworks have a documented 3D spawn rule. 
+14. Display, performance, and debugging 
+14.1 Keep the HUD in screen space 
+The score, time, apple count, level number, and instructions are deliberately 2D UI elements. Render the 3D scene to 
+an image or surface first, then draw the Pygame text overlay at fixed window coordinates. UI text should remain 
+readable even when the camera rotates. 
+14.2 Rendering quality and a practical performance plan 
+• Begin development at 400×300 or 640×480, but do not treat a low-resolution upscaled image as the final graphics-
+quality target. 
+
+===== PAGE 18 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  18 
+• Render a small 3×3 or 10×10 maze during debugging. The original 23×15 game is a larger stress test, not the starting 
+renderer benchmark. 
+• Clip triangles to the near plane, reject invisible faces, and rasterize only covered triangle bounding boxes. 
+• Store the RGB framebuffer and Z-buffer in NumPy arrays; cache static walls and geometry until the maze changes. 
+• Keep the window aspect ratio consistent with the render framebuffer, and update camera projection on resize. 
+• Measure render milliseconds and scene complexity at multiple quality levels; optimize only after measuring the 
+bottleneck. 
+PERFORMANCE AND QUALITY TARGET 
+The final game must be playable on the available computer and produce clearly readable screenshots. Higher internal 
+resolution increases pixel cost. As an illustrative configuration, a 1280 × 800 window and a 1120 × 700 framebuffer 
+share the same aspect ratio; adjust the internal size based on measured performance. Report actual resolution and 
+render time. There is no universal FPS target for all computers. 
+ 
+14.3 Suggested debugging controls to implement 
+• F1: add a wireframe view to inspect projected mesh edges and triangle geometry. 
+• F2: optionally add a face-normal view to inspect surface orientation and lighting calculations. 
+• F3: add a depth-buffer visualization to see which surfaces are nearest to the camera. 
+• F4: optionally draw collision shapes or ground-plane footprints to debug movement and hazards. 
+• F5: optionally cycle through your own render-resolution presets. Display the real framebuffer size, triangle count, and 
+render time when comparing modes. These are proposed controls: add the event handlers yourself; they are not 
+features of the supplied 2D game. 
+14.4 Two ways to use Pygame in a 3D graphics program 
+Stage 1 (introductory): calculate 3D positions and project them to 2D with NumPy, then use pygame.draw.line() or 
+pygame.draw.polygon() on the screen. This is ideal for a first cube and for learning transformations. It does not by 
+itself solve hidden-surface removal. 
+CODE EXAMPLE · Stage 1: Pygame draws a projected polygon 
+# projected is a list of 2D screen coordinates from your 
+# own camera/project() function; Pygame does not perform 3D math. 
+projected = [(200, 160), (330, 180), (310, 300)] 
+pygame.draw.polygon(screen, (92, 186, 124), projected) 
+pygame.draw.lines(screen, (25, 60, 45), True, projected, 2) 
+Stage 2 (full software renderer): rasterize 3D triangles into a NumPy RGB array, resolve visibility in a Z-buffer, then 
+use Pygame to display that image. Draw text, pause messages, instructions, and the minimap afterward in screen 
+space. Neither path requires an external 3D engine. 
+CODE EXAMPLE · Stage 2: show the NumPy image in a Pygame window 
+# rgb is your renderer's uint8 array of shape (H, W, 3) 
+rgb = np.ascontiguousarray(rgb, dtype=np.uint8) 
+height, width, channels = rgb.shape 
+assert channels == 3 
+frame = pygame.image.frombuffer( 
+    rgb.tobytes(), (width, height), "RGB") 
+if frame.get_size() != screen.get_size(): 
+    frame = pygame.transform.smoothscale( 
+        frame, screen.get_size()) 
+screen.blit(frame, (0, 0)) 
+# Draw HUD labels and minimap using pygame after this step. 
+pygame.display.flip() 
+Important: smoothscale performs a smoother resize, but it cannot recover details missing from a very small 
+framebuffer. Also, resizing without preserving the aspect ratio distorts the scene. Check your display-to-render ratio 
+before scaling. 
+14.5 Understand render resolution, window size, and aspect ratio 
+Distinguish display dimensions (Wd, Hd) from internal rendered dimensions (Wr, Hr). Hold the same aspect ratio for 
+both. For example, a 1280×800 window has aspect ratio 1.6. At 700 render pixels high, render width is 1120; at 1000 
+high, it is 1600. If the window is resized, recompute the framebuffer size and projection with the new dimensions. 
+
+===== PAGE 19 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  19 
+𝑊𝑟 = round (𝑊𝑑 𝐻𝑑 𝐻𝑟) 
+𝑁pixels = 𝑊𝑟 𝐻𝑟 
+Worked pixel-count comparison: 440×275 contains 121,000 pixels; 1120×700 contains 784,000 pixels (about 6.48 
+times as many); and 1600×900 contains 1,440,000 pixels (about 11.9 times as many). Increasing image detail 
+therefore has a real computational and memory cost. 
+Example render-resolution presets to implement (1280 × 800 window) 
+Control Vertical target Example internal size Interpretation 
+1 · FAST 420 pixels 672 × 420 Development / slower CPUs 
+2 · BALANCED 700 pixels 1120 × 700 Possible starting mode; measure speed 
+3 · HIGH 1000 pixels 1600 × 1000 Costlier; can exceed window size 
+4 · NATIVE Window height 1280 × 800 Matches the current window 
+F5 Cycles modes Varies Optional keyboard shortcut you build 
+These are examples for a 1280 × 800 window, not settings supplied in starter code. You must calculate framebuffer 
+dimensions, enforce any memory limits you need, and write the quality-mode controls if you want them. HIGH can 
+render more pixels than the window can display (supersampling), while FAST trades detail for speed. Quality modes 
+are useful debugging tools, but no particular key binding is mandatory. 
+CODE EXAMPLE · Recompute framebuffer dimensions on window resize 
+def buffer_size(window_w, window_h, target_h=700): 
+    target_h = min(1200, max(160, int(target_h))) 
+    target_w = round(window_w * target_h / window_h) 
+    return int(target_w), target_h 
+ 
+# 1280 / 800 = 1.6; output is (1120, 700) 
+assert buffer_size(1280, 800, 700) == (1120, 700) 
+14.6 Sampling, filtering, and visual quality are different ideas 
+• Framebuffer resolution controls how many color/depth samples the 3D renderer computes. Rendering at 440×275 and 
+enlarging to a desktop window makes edges and details visibly blocky. 
+• Texture filtering controls how values are sampled inside texture images. Nearest-neighbor uses one texel; bilinear 
+filtering blends four neighboring texels. If you implement a filtering toggle (for example, the T key), compare the same 
+surface under both methods. Filtering textures does not remove every jagged polygon edge. 
+• Display scaling decides how to transfer the completed framebuffer to the window. pygame.transform.smoothscale() 
+reduces blockiness when resizing but cannot create geometric information that was never rendered. 
+• Antialiasing concerns jagged polygon edges, fine patterns and high-frequency detail. As an optional experiment, render 
+above display resolution and reduce carefully; compare quality and runtime. 
+14.7 Measure before optimizing (a reproducible experiment) 
+Fix the random maze seed, camera, window size, and scene. Measure several consecutive frames after any one-time 
+renderer compilation/warm-up. For each quality mode, record the actual framebuffer dimensions, pixel count, 
+triangle count, average render time in milliseconds, and observed interactive responsiveness. Do not compare 
+different cameras or maze sizes and call it a resolution comparison. 
+Student performance experiment · fill in your own measurements 
+Mode Framebuffer W×H Triangles Average render ms Observation 
+FAST Your result Your result Your result Edges / movement 
+BALANCED Your result Your result Your result Edges / movement 
+HIGH Your result Your result Your result Edges / movement 
+NATIVE Your result Your result Your result Edges / movement 
+
+===== PAGE 20 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  20 
+A render-only time of 100 ms corresponds to a theoretical upper bound of about 10 rendered frames per second 
+before input, game updates, and display operations. It is not the same as measured total FPS. Some systems benefit 
+greatly from optional Numba JIT compilation, but the assignment remains solvable using NumPy/Pygame and careful 
+resolution choices. 
+14.8 Minimum quality and resize evidence for milestone M11 
+• Show the same 3D scene at one low resolution and one clearly sharper resolution; label each internal resolution. 
+• Resize the Pygame window to a different aspect ratio; the maze must not be squashed or stretched. 
+• Explain what is computed in NumPy/Pillow and what Pygame handles at runtime. 
+• Show a functioning HUD with readable text and a working 3D world behind it. 
+• Provide a short table of real performance measurements; a low frame rate must be discussed honestly. 
+15. Part B: choose at least two original extensions 
+At least one extension must be rooted in graphics or image processing. State the question you investigated, the 
+mathematics or algorithm, and the difference between before/after results. More features do not automatically earn 
+more points; correctness and explanation matter. 
+Extension Main concept Suggested proof 
+Fog / atmospheric depth Depth-based color blending Same scene at low/high fog density. 
+Bilinear filtering Image sampling / interpolation Nearest-vs-bilinear close-up comparison. 
+Day/night cycle Changing light color and direction Same camera at two simulated times. 
+Animated water Time-dependent vertex/pixel displacement Ripple sequence and formula. 
+Planar shadows Light-space projection of geometry Character beside a wall with/without shadows. 
+Procedural terrain Height fields / surface normals Ground grid with varying heights. 
+Third-person follow 
+camera Camera tracking and smoothing Movement sequence and interpolation. 
+Fog of war / minimap Visibility / image masks Discovered and undiscovered maze. 
+Phong or Gouraud shading Per-pixel or per-vertex normals Flat-vs-smooth shading comparison. 
+Maze editor / obstacles Interactive geometry placement Save/load scene demonstration. 
+ 
+Extension proposal template 
+11. Feature name and intended user-visible change. 
+12. Computer graphics or image-processing principle used. 
+13. Required input, output, and any new parameters. 
+14. A clearly labeled before/after screenshot (with internal render resolution) or short video clip. 
+15. One correctness test and one limitation you discovered. 
+Suggested difficulty tiers 
+Accessible: fog, additional camera presets, minimap, procedural textures. Intermediate: bilinear filtering, adaptive 
+render quality, height-field terrain, moving lights, animated water. Ambitious: shadows, smooth shading, robust 
+frustum clipping, antialiasing, or advanced post-processing. Part B credit requires you to implement, test, and explain 
+your own feature; merely switching on an existing library option is not sufficient. 
+16. Test plan: do not rely only on screenshots 
+Separate mathematical unit tests from gameplay integration tests. If a transform is wrong, debugging it inside a fully 
+populated maze is difficult. Write small expected-value checks first. 
+
+===== PAGE 21 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  21 
+16.1 Small automated numerical tests 
+CODE EXAMPLE  ·  Three small tests to run before the whole game 
+import numpy as np 
+ 
+def test_rotation_y(): 
+    p = np.array([1., 0., 0., 1.]) 
+    M = translation(2, 0, 3) @ rotation_y(np.pi/2) 
+    assert np.allclose((M @ p)[:3], [2.,0.,2.]) 
+ 
+def test_world_cell_center(): 
+    assert np.allclose(cell_center_3d(2,1), [2.5,0,1.5]) 
+ 
+def test_circle_wall_collision(): 
+    box = (0., .16, 0., 1.) 
+    assert circle_hits_xz(.15, .5, .2, box) 
+    assert not circle_hits_xz(.8, .5, .2, box) 
+ 
+16.2 Visual and gameplay test matrix 
+Test Procedure Pass condition 
+Projection Render equal-size cubes at near/far distances Perspective changes size; orthographic does not. 
+Occlusion Put a red cube behind an opaque blue cube Hidden red surfaces do not appear. 
+Near plane Move camera close to a wall and then through it No giant inverted polygons or crashes. 
+Lighting Rotate the light direction Face brightness changes predictably. 
+Collision Press against every wall direction No wall penetration or invisible barrier. 
+Jump Jump near water, bird, and wall Documented height-aware behavior occurs. 
+Collectibles Collect exactly four apples Source scoring and exit behavior are retained. 
+New level Reach finish after collecting all apples Maze and objects regenerate; level increments. 
+Restart Press R during level 2+ Score/level reset correctly; no stale particles. 
+Stress Full maze plus effects Stable and usable; no runaway memory/particles. 
+Image quality Compare low and balanced/high internal resolution Higher sampling provides genuinely sharper geometry; record cost. 
+Window resize Resize from wide to a narrower display Projected shapes keep proportions; HUD stays visible. 
+ 
+16.3 Minimum screenshots / evidence 
+☐  Wireframe cube and small maze. 
+☐  Perspective and orthographic from comparable camera positions. 
+☐  Solid geometry showing correct occlusion. 
+☐  Textured and illuminated scene. 
+☐  Gameplay scene with worm, apples, bird, and water. 
+☐  Two extension before/after comparisons. 
+
+===== PAGE 22 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  22 
+17. Submission and technical report 
+17.1 What to submit 
+• All Python source files and texture assets needed to run the game on GitHub. 
+• README.md with exact installation, run command, controls, and tested Python/library versions. 
+• A 6–10 page technical report (PDF or DOCX), including diagrams, equations, test results, and extension explanations. 
+• A 2–4 minute screen recording demonstrating the game and both projections, plus both extensions. 
+• A screenshots folder and a small test folder. 
+• A statement identifying any external code/assets used, with links and licenses where applicable. 
+17.2 Suggested report structure 
+16. Goal and summary of the original 2D game. 
+17. World coordinates and the 2D-to-3D data conversion. 
+18. Meshes, matrices, camera, and projections (include a worked example). 
+19. Triangle rasterization, depth method, and clipping. 
+20. Lighting, textures, image processing, and animations. 
+21. Gameplay adaptation, collisions, jumping, and retained rules. 
+22. Two extensions: algorithms, screenshots, and evaluation. 
+23. Testing, performance, limitations, and individual contributions (if a team). 
+17.3 Final demonstration script 
+Begin with a familiar elevated view of the full maze. Switch projection mode, orbit the camera, move the worm 
+through a corridor, demonstrate a real vertical jump, collect the last apple, trigger the next level, show a bird and 
+particles, activate each extension, and briefly display a renderer debug mode. You should be able to explain why each 
+visual effect occurs. 
+18. Assessment rubric (100 points) 
+Part A: guided conversion (70 points) 
+Criterion Points Evidence for full credit 
+World/data conversion and 
+architecture 10 Consistent 3D axes, scaled geometry, maze logic cleanly reused. 
+Geometry and transformations 12 Correct meshes and 4×4 transforms; tested object placement. 
+Camera and both projections 12 Working views, correct perspective/orthographic mathematics. 
+Visibility / rasterization 12 Solid triangles, near-plane safety, correct depth occlusion. 
+Lighting and texture mapping 10 Normals, ambient/diffuse shading, functioning Pillow texture. 
+3D gameplay and animation 10 Worm, apples, birds, hazards, jump, collision, levels preserved. 
+Tests, code clarity, and documentation 4 
+Numerical tests, readable sharp screenshots, 
+resize/performance evidence, clear math explanation. 
+PART A TOTAL 70 All common foundations demonstrated. 
+ 
+Part B: original extensions (30 points) 
+Criterion Points Evidence for full credit 
+Graphics extension 15 Correct, nontrivial new rendering/image-processing technique with explanation. 
+Second original feature 10 Functional, integrated, clearly distinct from required baseline. 
+
+===== PAGE 23 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  23 
+Criterion Points Evidence for full credit 
+Evidence and evaluation 5 Before/after comparison, test, performance/limitation discussion. 
+PART B TOTAL 30 Two explained extensions, one explicitly graphics-related. 
+ 
+Incompleteness in a required stage reduces the Part A score even if a later extension looks impressive. Performance 
+is judged in context of the chosen pure-Python implementation and machine, with emphasis on sensible engineering 
+and smooth interaction rather than an inflexible FPS threshold. 
+  
+
+===== PAGE 24 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  24 
+Appendix A. Original function-to-3D conversion map 
+Original function(s) Keep / replace / extend Recommended 3D destination 
+generate_maze; 
+get_available_neighbors Keep maze.py: topology, neighbors, start/finish openings. 
+cell_center Extend maze.py: cell_center_3d(col,row,height). 
+draw_maze; get_wall_rectangles Replace drawing; adapt footprints geometry.py: wall boxes + physics.py: colliders. 
+circle_hits_wall; move_player Adapt physics.py: X/Z collision and 3D position. 
+draw_ball; start_jump; reset_ball Replace visual logic game.py/physics.py: segmented mesh, Y jump. 
+generate_water_holes; 
+check_water_collision 
+Preserve placement; adapt 
+collision game.py: ground hazard with Y rule. 
+generate_enemies; update_enemies Keep routing; add world positions game.py: bird target interpolation at fly height. 
+generate_medals; update_medals Keep rule; update 3D distance game.py: apples and their collected status. 
+create_spark; create_firework; 
+update_particles Extend particles.py or game.py: XYZ position and velocity. 
+draw_ui; main loop Keep Pygame responsibilities main.py: render 3D first, HUD second. 
+generate_level; check_finish Keep game rules game.py: rebuild scene objects each level. 
+ 
+Appendix B. Quick numerical reference 
+Concept Key idea / worked equation 
+Source pixels to 3D units Section 4. Divide original pixel lengths and speeds by CELL = 50. 
+2D cell to 3D world Section 4. A cell center is (column + 0.5, height, row + 0.5). 
+Direction and length Section 5. Subtract positions; use a vector norm; avoid normalizing zero. 
+Model transformation Section 5. Apply scale, rotation, then translation to column vectors. 
+Camera axes Section 7. Construct forward, right, and up from eye, target, and world-up. 
+Perspective Section 7. Screen offset is proportional to camera X/Y divided by positive depth. 
+Orthographic Section 7. Screen offset uses constant pixels per world unit. 
+Face normal Section 6. Normalize the cross product of two triangle edges. 
+Diffuse intensity Section 9. Ambient plus diffuse term based on the normal/light dot product. 
+Jump peak Section 11. Derive flight duration and peak height from launch speed and gravity. 
+Perspective UV Section 10. Interpolate reciprocal depth and texture coordinates divided by depth. 
+Z-buffer test Section 8. A new pixel wins only when its camera depth is nearer. 
+ 
+
+===== PAGE 25 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  25 
+Appendix C. Glossary for first-time 3D programmers 
+Term Plain-language meaning 
+World space Shared 3D positions that exist independently of the camera. 
+Local / model space Coordinates relative to one object before placing it in the world. 
+Homogeneous coordinates Four-component coordinates that let matrices express translations. 
+Mesh Vertices plus edges/faces describing an object’s shape. 
+Winding order Clockwise/counterclockwise order of triangle vertices; defines its front side. 
+Surface normal A unit vector perpendicular to a surface; used for lighting and culling. 
+Projection Converting a 3D camera position to 2D screen position. 
+Near plane Minimum camera depth at which geometry is allowed to render. 
+Clipping Cutting geometry to the region that can be displayed. 
+Rasterization Finding screen pixels covered by a projected triangle. 
+Barycentric weights Three weights describing a point inside a triangle. 
+Z-buffer Per-pixel nearest-surface record used to hide covered geometry. 
+UV mapping Associating points on a surface with positions in a texture image. 
+Billboard A simple flat graphic positioned in 3D that faces the camera. 
+Delta time (dt) Elapsed seconds since the preceding update; keeps speed frame-independent. 
+ 
+Appendix D. Troubleshooting and common mistakes 
+Symptom Likely reason / solution 
+Cube looks mirrored One axis sign or cross-product order is reversed. Verify the camera basis. 
+Cube disappears at certain angles Triangle winding or back-face culling is wrong; disable culling to test. 
+Triangles stretch across the screen A triangle crosses the near plane. Clip it before perspective division. 
+Far walls are drawn over near walls Bad z-buffer convention, failure to clear depth, or wrong interpolation. 
+Texture slips or warps on angled floor Use perspective-correct UV interpolation. 
+Textures are sideways Check vertex UV order and PIL [row,column] indexing. 
+Player hits an invisible barrier Collider scale/center differs from rendered wall geometry. 
+Worm jumps visually but still touches water Gameplay Y and displayed Y are inconsistent. 
+Game becomes very slow Lower internal resolution, reduce triangles, use bounding boxes and caching. 
+Screen is empty Print camera-space depths; ensure the eye looks toward positive camera depth. 
+NaNs appear in transformations Guard normalization of a zero-length vector. 
+UI rotates with the maze Draw the HUD after the 3D scene, directly in screen space. 
+ 
+  
+
+===== PAGE 26 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  26 
+Appendix E. First runnable 3D scene (guided mini-lab) 
+This mini-lab is designed as your FIRST successful 3D output before you build the maze. Create a new file named 
+first_cube.py, then copy the following three code blocks into it IN ORDER. The result is a rotating camera looking at a 
+wireframe cube. Press P to switch between perspective and orthographic projections. Do not start the full maze until 
+this works. 
+E1. Define cube geometry and camera helpers 
+CODE EXAMPLE  ·  Block 1: world geometry and camera conversion 
+import pygame 
+import numpy as np 
+import math 
+ 
+VERTS = np.array([ 
+    [-.5,-.5,-.5], [.5,-.5,-.5], [.5,.5,-.5], [-.5,.5,-.5], 
+    [-.5,-.5,.5],  [.5,-.5,.5],  [.5,.5,.5],  [-.5,.5,.5] 
+], dtype=float) 
+EDGES = [(0,1),(1,2),(2,3),(3,0), 
+         (4,5),(5,6),(6,7),(7,4), 
+         (0,4),(1,5),(2,6),(3,7)] 
+ 
+def unit(v): 
+    return v / np.linalg.norm(v) 
+ 
+def to_camera(point, eye, target): 
+    f = unit(target-eye) 
+    r = unit(np.cross(np.array([0.,1.,0.]), f)) 
+    u = np.cross(f,r) 
+    d = point-eye 
+    return np.array([np.dot(d,r), np.dot(d,u), np.dot(d,f)]) 
+ 
+E2. Convert camera-space vertices to screen pixels 
+CODE EXAMPLE  ·  Block 2: switchable projection 
+def project(p, perspective, width=800, height=600): 
+    x, y, z = p 
+    if z <= 0.1: 
+        return None 
+    if perspective: 
+        f = (height/2)/math.tan(math.radians(65)/2) 
+        return (int(width/2 + f*x/z), int(height/2 - f*y/z)) 
+    return (int(width/2 + 140*x), int(height/2 - 140*y)) 
+ 
+E3. Create the Pygame loop 
+CODE EXAMPLE  ·  Block 3: orbiting wireframe cube and P-key toggle 
+
+===== PAGE 27 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  27 
+pygame.init() 
+screen = pygame.display.set_mode((800, 600)) 
+clock = pygame.time.Clock() 
+perspective = True 
+angle = 0.0 
+running = True 
+ 
+while running: 
+    dt = min(clock.tick(60)/1000, 0.05) 
+    angle += 0.5*dt 
+    for event in pygame.event.get(): 
+        if event.type == pygame.QUIT: 
+            running = False 
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_p: 
+            perspective = not perspective 
+ 
+    eye = np.array([3*math.cos(angle), 2.0, 
+                    3*math.sin(angle)], dtype=float) 
+    target = np.array([0.,0.,0.]) 
+    points = [project(to_camera(v,eye,target), perspective) 
+              for v in VERTS] 
+    screen.fill((20, 27, 36)) 
+    for i,j in EDGES: 
+        if points[i] is not None and points[j] is not None: 
+            pygame.draw.line(screen,(155,235,180),points[i],points[j],2) 
+    pygame.display.flip() 
+pygame.quit() 
+ 
+What to observe: the cube’s world vertices never change, yet its apparent shape changes because the camera moves. 
+In perspective mode, edges farther away appear smaller. In orthographic mode, parallel edges remain parallel. This 
+demo deliberately lacks clipping for edges crossing the near plane: because the camera stays far enough away from 
+this small cube, that limitation does not affect this exercise. 
+Mini-lab validation: first_cube.py deliberately draws wireframe edges only and is not a complete solid-surface 
+renderer. Your later M5 submission must include the clipped-triangle and Z-buffer steps. 
+E4. Four experiments to try 
+24. Change the camera orbit radius from 3 to 6. Compare perspective and orthographic views. 
+25. Change the cube vertices from ±0.5 to ±1.0; explain why the image grows. 
+26. Move the cube by adding (1,0,0) to all vertices; explain why this is world translation. 
+27. Change the field of view from 65° to 100°. Describe the perspective change without confusing it with actual object scale. 
+MINI-LAB RESULT 
+Include one screenshot from each projection and one sentence explaining why two camera views can show 
+different screen locations for the same 3D point. 
+ 
+Appendix F. Connect the renderer back to the maze 
+F1. Generate wall boxes from the original maze flags 
+Once the cube viewer works, replace the single cube with many transformed cubes. The example below assumes your 
+maze is indexed maze[row][col] and each cell has a walls dictionary, exactly as in the supplied source. Each generated 
+box is (center_xyz, size_xyz). 
+CODE EXAMPLE  ·  Building the complete set of 3D wall prisms 
+
+===== PAGE 28 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  28 
+def maze_wall_boxes(maze, cols, rows): 
+    boxes = [] 
+    for row in range(rows): 
+        for col in range(cols): 
+            walls = maze[row][col]['walls'] 
+            for side in ('N', 'W'): 
+                if walls[side]: 
+                    boxes.append(wall_box(col, row, side)) 
+            if col == cols-1 and walls['E']: 
+                boxes.append(wall_box(col, row, 'E')) 
+            if row == rows-1 and walls['S']: 
+                boxes.append(wall_box(col, row, 'S')) 
+    return boxes 
+ 
+# For center and size returned by wall_box(): 
+# M = translation(*center) @ scale(*size) 
+# vertices_world = [transform_point(M,v) for v in CUBE_VERTICES] 
+ 
+Every box from this function is based on a real wall flag. If a flag is false, no wall prism is made there. Start with a 3×3 
+debug maze; print the number of boxes and inspect each boundary. Then create the 10×10 version and finally the full 
+23×15 original scale. 
+F2. A simple frame update design 
+The following order keeps physics and rendering separate. It also prevents UI coordinates from being mixed into the 
+3D world. 
+CODE EXAMPLE  ·  Recommended simulation and rendering sequence 
+# PSEUDOCODE: connect these steps using your own classes/modules 
+while running: 
+    dt = min(clock.tick(60)/1000.0, 0.05) 
+    events = pygame.event.get() 
+    handle_quit_and_projection_toggle(events) 
+    keys = pygame.key.get_pressed() 
+    direction = movement_direction(keys, pygame) 
+    update_worm_world_position(direction, dt, wall_colliders) 
+    update_jump_and_collisions(dt) 
+    update_birds_apples_and_level(dt) 
+    update_3d_particles(dt) 
+ 
+    clear_color_and_depth_buffers() 
+    render_3d_scene(camera, meshes, materials) 
+    show_render_buffer_on_pygame_screen() 
+    draw_2d_score_timer_and_instructions() 
+    pygame.display.flip() 
+ 
+F3. Expand from one triangle to a general rasterizer 
+To fill a solid triangle, use the previously shown barycentric() helper. The following implementation is a teaching-
+level example for perspective-projected vertices, not a complete engine. It assumes the triangle is already clipped 
+against the near plane; use this after your clipping step. Lighting or texture colors can replace the constant RGB color 
+later. 
+CODE EXAMPLE  ·  A minimal solid triangle with a Z-buffer 
+
+===== PAGE 29 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  29 
+def fill_triangle(colorbuf, depthbuf, a, b, c, rgb): 
+    # a,b,c = (screen_x, screen_y, camera_depth) 
+    H, W = depthbuf.shape 
+    x0 = max(0, int(math.floor(min(a[0],b[0],c[0])))) 
+    x1 = min(W-1, int(math.ceil(max(a[0],b[0],c[0])))) 
+    y0 = max(0, int(math.floor(min(a[1],b[1],c[1])))) 
+    y1 = min(H-1, int(math.ceil(max(a[1],b[1],c[1])))) 
+    for y in range(y0, y1+1): 
+        for x in range(x0, x1+1): 
+            weights = barycentric((x+.5,y+.5), a, b, c) 
+            if weights is None: 
+                continue 
+            wa,wb,wc = weights 
+            invz = wa/a[2] + wb/b[2] + wc/c[2] 
+            if invz <= 0: 
+                continue 
+            z = 1.0/invz 
+            if z < depthbuf[y,x]: 
+                depthbuf[y,x] = z 
+                colorbuf[y,x] = rgb 
+ 
+Initialize colorbuf as a NumPy array of shape (H,W,3) with dtype uint8 and depthbuf as (H,W) filled with infinity. This 
+loop is intentionally transparent rather than fast; improve it by vectorizing pixel positions with NumPy or rasterizing 
+at a smaller resolution. Clip the near plane first, and render all triangles into these two arrays before presenting the 
+final image. To display the image using Pygame, you can convert a (H,W,3) array to a surface with 
+pygame.surfarray.make_surface(np.transpose(colorbuf, (1,0,2))). 
+F4. Integration checkpoints 
+☐  I can generate 3D wall boxes directly from maze[row][col]["walls"]. 
+☐  Each wall prism uses center, size, a cube mesh, and a model matrix. 
+☐  The correct depth triangle wins even when I change drawing order. 
+☐  The same world scene renders in both projections. 
+☐  I can explain which game calculations still happen on X/Z and which use Y. 
+
+===== PAGE 30 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  30 
+Appendix G. From a pixelated preview to a sharp Pygame 3D scene 
+This mini-lab extends Section 14 using only your own evolving 3D game and the supplied 2D source file. Its purpose 
+is to explain how NumPy-rendered pixels reach a Pygame window, and how to measure the trade-off between image 
+quality and rendering speed. You do not need any additional demonstration file. 
+G1. Inspect the complete rendering-and-display sequence 
+• 1. Pygame polls events and determines elapsed time. NumPy updates world coordinates and camera geometry. 
+• 2. Transform 3D vertices to camera space; clip, project, light, and rasterize scene triangles. 
+• 3. Maintain an RGB framebuffer and a per-pixel depth buffer. Pillow supplies texture pixels and optional filters. 
+• 4. Convert the completed RGB array into a Pygame Surface. Resize only when needed and preserve aspect ratio. 
+• 5. Blit the 3D surface first; draw Pygame HUD/minimap/labels afterward; finish with pygame.display.flip(). 
+G2. Set up, run, and compare your own project 
+Run the supplied “Start2Dto3D.py” first. Create a separate file named “worms_garden_3d.py” as you complete the 
+milestones; this is your own file, not a provided solution. Begin with a small maze, then change COLS and ROWS in 
+your program to test the original 23 × 15 layout. The supplied 2D file does not support --cols or --rows arguments. 
+CODE EXAMPLE · Verify the 2D starting file and launch your own 3D program 
+# Install the libraries used in this project: 
+python -m pip install numpy pillow pygame 
+ 
+# Verify the original 2D game supplied for the course: 
+python "Start2Dto3D.py" 
+ 
+# After creating your own 3D Python file, run it: 
+python worms_garden_3d.py 
+ 
+# Optional: if you choose to optimize with Numba: 
+python -m pip install numba 
+G3. Suggested controls for the game you develop 
+These are suggested keys, not features already implemented in the 2D starter. Add the new 3D controls that you use, and 
+document their behavior. 
+Controls Effect 
+WASD / arrows; SPACE Move on X/Z; implement a vertical Y jump 
+P; C; Q / E; mouse wheel Proposed projection switch, camera view, orbit, zoom 
+1–4; F5 (optional) Quality presets and cycling, if you implement them 
+T; F; L (optional) Filtering, fog, and lighting extension controls 
+F1; F3 (recommended) Wireframe and depth-debug views to implement 
+M; H; TAB (optional) Minimap, help overlay, pause/resume 
+F or left click; F12 (optional) 3D fireworks; screenshot capture if implemented 
+R; ESC Restart; exit 
+G4. Four small experiments to understand image quality 
+• Experiment A (polygon versus pixels): project and draw a triangle with pygame.draw.polygon(). Then draw it with 
+your own framebuffer rasterizer. Compare the support for depth and texture sampling. 
+• Experiment B (resolution): render one scene at low and high internal resolutions. Keep camera, window size, and maze 
+fixed. Change framebuffer dimensions between runs if you have no quality toggle. Label both screenshots with render 
+dimensions. 
+• Experiment C (filtering): if you implemented nearest-neighbor and bilinear texture sampling, compare the same wall 
+patch. Otherwise, compare two Pillow-filtered textures and label this as a 2D image-processing experiment, not a 3D 
+texture-sampling feature. 
+• Experiment D (resizing): change your Pygame window from wide to narrow. Update the projection aspect ratio and 
+framebuffer size. Confirm that geometry is not stretched and the HUD remains legible. 
+
+===== PAGE 31 =====
+COMPUTER GRAPHICS PROGRAMMING (GEIAL31L-B2a)  /  STUDENT HANDBOOK 
+Worm’s Garden Adventure 3D  •  31 
+G5. Formula check and self-assessment 
+For display width Wd and height Hd, choose an internal height Hr and calculate the matching width Wr using the 
+equation below. Preserve aspect ratio when resizing, and update both the depth buffer and perspective projection. 
+𝑊𝑟
+𝐻𝑟
+≈ 𝑊𝑑
+𝐻𝑑
+ 
+Self-check: a 1280 × 800 display with Hr = 700 requires Wr = 1120. An RGB uint8 framebuffer and float32 depth 
+buffer use about 7 bytes per pixel, excluding temporary arrays. At 1120 × 700 the two buffers use about 5.49 MB; at 
+1600 × 900, about 10.08 MB. 
+G6. Reflection questions for the project report 
+• Why does enlarging a 440×275 rendered image not give the detail of a 1120×700 render? 
+• Why must both the color buffer and Z-buffer be resized together? 
+• What does pygame.transform.smoothscale() do, and what does it not do? 
+• Why might HIGH quality be slower than NATIVE quality on the same window? 
+• Which parts of your program would still work if you replaced the Pygame display with a saved PNG image, and which 
+parts require an interactive window? 
+Final readiness checklist 
+☐  My program starts from a clean environment using README instructions. 
+☐  My program visibly uses Pygame for input, drawing/display, and the HUD. 
+☐  My maze is visibly three-dimensional and uses the source wall topology. 
+☐  I can switch between working orthographic and perspective projections. 
+☐  Solid surfaces, depth, lighting, and at least one texture work. 
+☐  Worm, jump, birds, apples, water, levels, score, timer, and restart work. 
+☐  Resizing the game window preserves geometry and text readability. 
+☐  I demonstrate two new features, one of which is a graphics extension. 
+☐  Tests, labeled resolution comparisons, resize test, performance table, report, and demo recording are included. 
+ 
+END OF HANDBOOK  ·  Keep the original 2D file for comparison, and include screenshots/tests at every 3D milestone. 
